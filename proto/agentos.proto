@@ -1,0 +1,230 @@
+syntax = "proto3";
+
+package agentos;
+
+option go_package = "github.com/agentOS/proto;agentos";
+
+// --- Common Messages ---
+
+message Empty {}
+
+message ID {
+  string id = 1;
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string username = 3;
+  string organization_id = 4;
+  string role = 5; // e.g., "admin", "user"
+  string created_at = 6;
+}
+
+message Organization {
+  string id = 1;
+  string name = 2;
+  string owner_id = 3;
+  string created_at = 4;
+}
+
+// --- Auth Service ---
+
+service AuthService {
+  rpc Register (RegisterRequest) returns (AuthResponse);
+  rpc Login (LoginRequest) returns (AuthResponse);
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string username = 3;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message AuthResponse {
+  string user_id = 1;
+  string token = 2;
+  string refresh_token = 3;
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  string user_id = 1;
+  string organization_id = 2;
+  string role = 3;
+  bool is_valid = 4;
+}
+
+// --- Users Service ---
+
+service UsersService {
+  rpc GetUser (ID) returns (User);
+  rpc GetOrganization (ID) returns (Organization);
+  rpc CreateOrganization (CreateOrganizationRequest) returns (Organization);
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  string owner_id = 2;
+}
+
+// --- Agents Service ---
+
+message Agent {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string publisher_id = 4;
+  string version = 5;
+  int64 price_cents = 6;
+  string license_model = 7; // e.g., "per-use", "subscription"
+  string created_at = 8;
+}
+
+service AgentsService {
+  rpc PublishAgent (Agent) returns (ID);
+  rpc GetAgent (ID) returns (Agent);
+  rpc UpdateAgent (Agent) returns (Empty);
+}
+
+// --- Marketplace Service ---
+
+message AgentListing {
+  Agent agent = 1;
+  double rating = 2;
+  int32 purchase_count = 3;
+}
+
+message SearchAgentsRequest {
+  string query = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message SearchAgentsResponse {
+  repeated AgentListing listings = 1;
+  int32 total_count = 2;
+}
+
+service MarketplaceService {
+  rpc SearchAgents (SearchAgentsRequest) returns (SearchAgentsResponse);
+  rpc GetAgentListing (ID) returns (AgentListing);
+  rpc PurchaseAgent (PurchaseAgentRequest) returns (PurchaseAgentResponse);
+}
+
+message PurchaseAgentRequest {
+  string agent_id = 1;
+  string user_id = 2;
+  string organization_id = 3;
+}
+
+message PurchaseAgentResponse {
+  string license_id = 1;
+  string transaction_id = 2;
+}
+
+// --- Billing Service ---
+
+message Invoice {
+  string id = 1;
+  string organization_id = 2;
+  int64 amount_cents = 3;
+  string status = 4; // e.g., "paid", "pending"
+  string created_at = 5;
+}
+
+service BillingService {
+  rpc CreateInvoice (CreateInvoiceRequest) returns (Invoice);
+  rpc GetInvoice (ID) returns (Invoice);
+  rpc ProcessPayment (ProcessPaymentRequest) returns (Invoice);
+}
+
+message CreateInvoiceRequest {
+  string organization_id = 1;
+  int64 amount_cents = 2;
+  string description = 3;
+}
+
+message ProcessPaymentRequest {
+  string invoice_id = 1;
+  string payment_token = 2;
+}
+
+// --- Usage Service ---
+
+message UsageRecord {
+  string id = 1;
+  string organization_id = 2;
+  string agent_id = 3;
+  int32 units_used = 4;
+  string timestamp = 5;
+}
+
+service UsageService {
+  rpc RecordUsage (RecordUsageRequest) returns (Empty);
+  rpc GetUsageReport (GetUsageReportRequest) returns (GetUsageReportResponse);
+}
+
+message RecordUsageRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  int32 units_used = 3;
+}
+
+message GetUsageReportRequest {
+  string organization_id = 1;
+  string start_date = 2;
+  string end_date = 3;
+}
+
+message GetUsageReportResponse {
+  repeated UsageRecord records = 1;
+  int32 total_units = 2;
+}
+
+// --- Search Service ---
+
+message IndexAgentRequest {
+  Agent agent = 1;
+}
+
+message DeleteAgentIndexRequest {
+  string agent_id = 1;
+}
+
+service SearchService {
+  rpc IndexAgent (IndexAgentRequest) returns (Empty);
+  rpc DeleteAgentIndex (DeleteAgentIndexRequest) returns (Empty);
+  // Note: SearchAgents RPC is handled by MarketplaceService which calls SearchService internally
+}
+
+// --- Notifications Service ---
+
+message Notification {
+  string id = 1;
+  string user_id = 2;
+  string message = 3;
+  string type = 4; // e.g., "email", "in-app"
+  string status = 5; // e.g., "sent", "failed"
+  string created_at = 6;
+}
+
+service NotificationsService {
+  rpc SendNotification (SendNotificationRequest) returns (Empty);
+}
+
+message SendNotificationRequest {
+  string user_id = 1;
+  string subject = 2;
+  string body = 3;
+  string type = 4;
+}

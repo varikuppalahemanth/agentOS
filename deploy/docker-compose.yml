@@ -1,0 +1,166 @@
+version: '3.8'
+
+services:
+  # Infrastructure Services
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.7
+    restart: always
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+    volumes:
+      - meili_data:/meili_data
+    ports:
+      - "7700:7700"
+
+  # Go Microservices
+  gateway:
+    build:
+      context: ../
+      dockerfile: ./gateway/Dockerfile
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      SERVICE_PORT: 8080
+      AUTH_SERVICE_ADDR: auth:50051
+      USERS_SERVICE_ADDR: users:50052
+      AGENTS_SERVICE_ADDR: agents:50053
+      MARKETPLACE_SERVICE_ADDR: marketplace:50054
+      BILLING_SERVICE_ADDR: billing:50055
+      USAGE_SERVICE_ADDR: usage:50056
+      SEARCH_SERVICE_ADDR: search:50057
+      NOTIFICATIONS_SERVICE_ADDR: notifications:50058
+      # ... other service addresses
+    depends_on:
+      - auth
+      - users
+      - agents
+      - marketplace
+      - billing
+      - usage
+      - search
+      - notifications
+      # ... other services
+
+  auth:
+    build:
+      context: ../
+      dockerfile: ./services/auth/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50051
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50051:50051"
+
+  users:
+    build:
+      context: ../
+      dockerfile: ./services/users/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50052
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50052:50052"
+
+  agents:
+    build:
+      context: ../
+      dockerfile: ./services/agents/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50053
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50053:50053"
+
+  marketplace:
+    build:
+      context: ../
+      dockerfile: ./services/marketplace/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50054
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50054:50054"
+
+  billing:
+    build:
+      context: ../
+      dockerfile: ./services/billing/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50055
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50055:50055"
+
+  usage:
+    build:
+      context: ../
+      dockerfile: ./services/usage/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50056
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    ports:
+      - "50056:50056"
+
+  search:
+    build:
+      context: ../
+      dockerfile: ./services/search/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50057
+      MEILI_HOST: http://meilisearch:7700
+    ports:
+      - "50057:50057"
+
+  notifications:
+    build:
+      context: ../
+      dockerfile: ./services/notifications/Dockerfile
+    restart: always
+    environment:
+      SERVICE_PORT: 50058
+      REDIS_ADDR: redis:6379
+    ports:
+      - "50058:50058"
+
+  # Frontend Service
+  web:
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_GATEWAY_URL: http://localhost:8080
+    depends_on:
+      - gateway
+
+volumes:
+  postgres_data:
+  meili_data:
